@@ -129,6 +129,12 @@
         .tab-content.active {
             display: block;
         }
+        .post-media {
+            max-width: 150px;
+            max-height: 150px;
+            display: block;
+            margin-top: 5px;
+        }
     </style>
 </head>
 <body>
@@ -179,6 +185,7 @@
                             <th>Post ID</th>
                             <th>Posted By</th>
                             <th>Text</th>
+                            <th>Media</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -346,15 +353,25 @@
                 loadingIndicator.style.display = 'none';
                 
                 if (posts.length === 0) {
-                    tableBody.innerHTML = '<tr><td colspan="4">No posts found.</td></tr>';
+                    tableBody.innerHTML = '<tr><td colspan="5">No posts found.</td></tr>';
                 } else {
                     posts.forEach(post => {
                         const row = document.createElement('tr');
-                        const postText = post.text.length > 50 ? post.text.substring(0, 50) + '...' : post.text;
+                        const postText = post.text ? (post.text.length > 50 ? post.text.substring(0, 50) + '...' : post.text) : '';
+                        let mediaContent = '';
+                        if (post.media) {
+                            if (post.mediaType.startsWith('image/')) {
+                                mediaContent = `<img src="${post.media}" alt="Post Image" class="post-media">`;
+                            } else if (post.mediaType.startsWith('video/')) {
+                                mediaContent = `<video controls src="${post.media}" class="post-media"></video>`;
+                            }
+                        }
+                        
                         row.innerHTML = `
                             <td>${post._id}</td>
                             <td>${post.username}</td>
                             <td>${postText}</td>
+                            <td>${mediaContent}</td>
                             <td><button class="delete-btn" onclick="deletePost('${post._id}')">Delete</button></td>
                         `;
                         tableBody.appendChild(row);
@@ -363,7 +380,7 @@
             } catch (error) {
                 loadingIndicator.style.display = 'none';
                 showMessage('Error: ' + error.message, 'error');
-                tableBody.innerHTML = '<tr><td colspan="4">Failed to load posts.</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="5">Failed to load posts.</td></tr>';
             }
         }
 
