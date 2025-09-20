@@ -162,8 +162,8 @@ const isAdminAuthenticated = (req, res, next) => {
 };
 
 // === ADMIN CREDENTIALS ===
-const ADMIN_USERNAME = 'admin';
-const ADMIN_PASSWORD = 'supersecretadminpassword';
+const ADMIN_USERNAME = 'Kaustav';
+const ADMIN_PASSWORD = '8tD%r^3F%JYVgh';
 
 
 // Configure multer to store files in memory
