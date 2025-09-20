@@ -1,180 +1,192 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>KRBOOK Admin Panel</title>
-  <script src="/socket.io/socket.io.js"></script>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f0f2f5; display: flex; flex-direction: column; min-height: 100vh; }
-    header { background: #4267b2; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
-    header h2 { margin: 0; }
-    .header-user-info { display: flex; align-items: center; }
-    .logout-btn { background: #f44336; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
-    main { padding: 1rem; display: flex; flex-grow: 1; }
-    .content-area { flex-grow: 1; display: flex; flex-direction: column; }
-    .container { max-width: 800px; margin: auto; }
-    .post { background: white; margin-bottom: 1rem; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24); }
-    .post img, .post video { max-width: 100%; height: auto; margin-top: 10px; border-radius: 4px; }
-    .actions { float: right; cursor: pointer; font-weight: bold; padding: 0 5px; }
-    .auth { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-    textarea { width: 100%; height: 60px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px; padding: 8px; box-sizing: border-box; }
-    input[type="text"], input[type="password"] { margin: 5px 0; width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-    button { padding: 8px 12px; margin-top: 10px; background: #4267b2; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background 0.3s ease; }
-    button:hover { background: #365899; }
-    .post-actions button { background: #f44336; color: white; }
-    .post-actions button:hover { background: #d32f2f; }
-    .pagination { text-align: center; margin-top: 20px; }
-    .pagination button { background: #4267b2; color: white; border: none; padding: 10px 15px; margin: 0 5px; border-radius: 5px; cursor: pointer; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - KrBook</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #1c94e0;
+            text-align: center;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .controls button {
+            background-color: #1c94e0;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .controls button:hover {
+            background-color: #1a71a0;
+        }
+        #usersTable {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        #usersTable th, #usersTable td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        #usersTable th {
+            background-color: #f4f4f4;
+            color: #555;
+        }
+        #usersTable tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .delete-btn {
+            background-color: #e0245e;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .delete-btn:hover {
+            background-color: #b81f4a;
+        }
+        .message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        #loading {
+            text-align: center;
+            font-size: 1.2em;
+            color: #1c94e0;
+        }
+    </style>
 </head>
 <body>
-  <header>
-    <h2>KRBOOK Admin Panel</h2>
-    <div class="header-user-info">
-      <span id="loggedInUsername"></span>
-      <button id="logoutBtn" class="logout-btn" style="display: none;" onclick="logout()">Logout</button>
-    </div>
-  </header>
-  <main>
-    <section id="auth" class="auth">
-      <h3>Admin Login</h3>
-      <input id="username" placeholder="Admin Username" />
-      <input id="password" type="password" placeholder="Admin Password" />
-      <button onclick="login()">Login</button>
-    </section>
-
-    <div id="adminContent" class="content-area" style="display: none;">
-      <div class="container">
-        <h3>All Posts</h3>
-        <div id="posts"></div>
-        <div class="pagination">
-          <button id="prevBtn" onclick="loadPosts(-1)">Previous</button>
-          <button id="nextBtn" onclick="loadPosts(1)">Next</button>
+    <div class="container">
+        <h1>Admin Dashboard</h1>
+        <div class="controls">
+            <button onclick="window.location.href='/admin/posts'">Manage Posts</button>
+            <button onclick="window.location.reload()">Refresh Users</button>
         </div>
-      </div>
+        <div id="message" class="message" style="display: none;"></div>
+        <div id="loading">Loading users...</div>
+        
+        <h2>All Users</h2>
+        <table id="usersTable">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>User ID</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
     </div>
-  </main>
 
-  <script src="/socket.io/socket.io.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchUsers();
+        });
 
-  <script>
-    let loggedInUser = null;
-    let currentPage = 0;
-    const postsPerPage = 10;
+        async function fetchUsers() {
+            const tableBody = document.querySelector('#usersTable tbody');
+            const loadingIndicator = document.getElementById('loading');
+            loadingIndicator.style.display = 'block';
+            tableBody.innerHTML = ''; // Clear table before fetching
 
-    async function login() {
-      const username = document.getElementById('username').value;
-      const password = document.getElementById('password').value;
-      // We will create an admin-specific login endpoint on the server
-      const res = await fetch('/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      const result = await res.json();
-      if (result.success) {
-        loggedInUser = result.username;
-        document.getElementById('auth').style.display = 'none';
-        document.getElementById('adminContent').style.display = 'flex';
-        document.getElementById('loggedInUsername').textContent = `Logged in as: ${loggedInUser}`;
-        document.getElementById('logoutBtn').style.display = 'block';
-        loadPosts();
-      } else {
-        alert(result.message);
-      }
-    }
+            try {
+                const response = await fetch('/admin/users');
+                if (!response.ok) {
+                    throw new Error('Failed to fetch users. Check if you are logged in as admin.');
+                }
+                const users = await response.json();
+                
+                loadingIndicator.style.display = 'none';
+                
+                if (users.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="3">No users found.</td></tr>';
+                } else {
+                    users.forEach(user => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${user.username}</td>
+                            <td>${user._id}</td>
+                            <td><button class="delete-btn" onclick="deleteUser('${user._id}')">Delete</button></td>
+                        `;
+                        tableBody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                loadingIndicator.style.display = 'none';
+                showMessage('Error: ' + error.message, 'error');
+                tableBody.innerHTML = '<tr><td colspan="3">Failed to load users.</td></tr>';
+            }
+        }
 
-    async function logout() {
-      const res = await fetch('/admin/logout', { method: 'POST' });
-      const result = await res.json();
-      if (result.success) {
-        loggedInUser = null;
-        document.getElementById('auth').style.display = 'flex';
-        document.getElementById('adminContent').style.display = 'none';
-        document.getElementById('loggedInUsername').textContent = '';
-        document.getElementById('logoutBtn').style.display = 'none';
-        document.getElementById('posts').innerHTML = '';
-        currentPage = 0;
-      } else {
-        alert('Failed to log out.');
-      }
-    }
+        async function deleteUser(userId) {
+            if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+                return;
+            }
 
-    async function fetchSession() {
-      const res = await fetch('/admin/session');
-      const data = await res.json();
-      if (data.username) {
-        loggedInUser = data.username;
-        document.getElementById('auth').style.display = 'none';
-        document.getElementById('adminContent').style.display = 'flex';
-        document.getElementById('loggedInUsername').textContent = `Logged in as: ${loggedInUser}`;
-        document.getElementById('logoutBtn').style.display = 'block';
-        loadPosts();
-      } else {
-        document.getElementById('auth').style.display = 'flex';
-        document.getElementById('adminContent').style.display = 'none';
-      }
-    }
+            try {
+                const response = await fetch(`/admin/user/${userId}`, {
+                    method: 'DELETE',
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage(data.message, 'success');
+                    fetchUsers(); // Refresh the list of users
+                } else {
+                    throw new Error(data.message || 'Failed to delete user.');
+                }
+            } catch (error) {
+                console.error('Error deleting user:', error);
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
 
-    async function loadPosts(direction = 0) {
-      if (direction === -1 && currentPage > 0) {
-        currentPage--;
-      } else if (direction === 1) {
-        currentPage++;
-      } else if (direction === 0) {
-        currentPage = 0; // Reset for initial load
-      }
-
-      const skip = currentPage * postsPerPage;
-      const res = await fetch(`/admin/posts?skip=${skip}&limit=${postsPerPage}`);
-      const posts = await res.json();
-      const postsDiv = document.getElementById('posts');
-      postsDiv.innerHTML = '';
-
-      if (posts.length === 0 && currentPage > 0) {
-        currentPage--;
-        postsDiv.innerHTML = '<p>No more posts.</p>';
-        return;
-      }
-
-      if (posts.length === 0 && currentPage === 0) {
-        postsDiv.innerHTML = '<p>No posts available.</p>';
-        return;
-      }
-
-      for (const post of posts) {
-        const el = document.createElement('div');
-        el.className = 'post';
-        el.innerHTML = `
-          <div>
-            <strong>Posted by: ${post.username}</strong>
-            <span style="font-size: 0.8em; color: #666; margin-left: 10px;">(Post ID: ${post._id})</span>
-          </div>
-          <div style="margin-top: 10px;">${post.text}</div>
-          ${post.media ? (post.media.endsWith('.mp4') ? `<video controls src="${post.media}"></video>` : `<img src="${post.media}" />`) : ''}
-          <div class="post-actions" style="margin-top: 10px;">
-            <button onclick="deletePost('${post._id}')">Delete Post</button>
-            </div>
-        `;
-        postsDiv.appendChild(el);
-      }
-    }
-
-    async function deletePost(id) {
-      if (!confirm('Are you sure you want to permanently delete this post?')) return;
-      const res = await fetch(`/admin/post/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        alert('Post deleted successfully!');
-        loadPosts(0); // Reload posts from the beginning
-      } else {
-        alert('Failed to delete post. You may not have permission.');
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', fetchSession);
-  </script>
-
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = message;
+            messageDiv.className = `message ${type}`;
+            messageDiv.style.display = 'block';
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 5000);
+        }
+    </script>
 </body>
 </html>
