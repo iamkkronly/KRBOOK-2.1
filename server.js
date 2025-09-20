@@ -184,6 +184,11 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// Admin panel route
+app.get('/admin', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
 app.get('/post/:postId', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -361,7 +366,6 @@ app.post('/profile/update', isAuthenticated, upload.single('profilePicture'), as
         return res.status(400).json({ success: false, message: 'Username already taken.' });
       }
       user.username = req.body.username;
-      // Update username on all posts and comments
       await Promise.all(DB_URIS.map(async (_, i) => {
         await models[i].Post.updateMany({ username: req.session.user }, { username: req.body.username });
         await models[i].Comment.updateMany({ username: req.session.user }, { username: req.body.username });
@@ -665,10 +669,6 @@ app.get('/conversations/:conversationId/messages', isAuthenticated, async (req, 
 });
 
 // === ADMIN PANEL ROUTES ===
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
-});
-
 app.post('/admin/login', (req, res) => {
   const { username, password } = req.body;
   if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
