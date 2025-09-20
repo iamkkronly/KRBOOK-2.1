@@ -24,7 +24,36 @@
             color: #1c94e0;
             text-align: center;
         }
-        .controls {
+        .login-form {
+            max-width: 400px;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fff;
+            text-align: center;
+        }
+        .login-form input {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .login-form button {
+            width: 100%;
+            padding: 10px;
+            background-color: #1c94e0;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .login-form button:hover {
+            background-color: #1a71a0;
+        }
+        .dashboard-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -38,6 +67,7 @@
             border-radius: 5px;
             cursor: pointer;
             font-size: 14px;
+            margin-left: 10px;
         }
         .controls button:hover {
             background-color: #1a71a0;
@@ -88,43 +118,118 @@
             text-align: center;
             font-size: 1.2em;
             color: #1c94e0;
+            display: none;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Admin Dashboard</h1>
-        <div class="controls">
-            <button onclick="window.location.href='/admin/posts'">Manage Posts</button>
-            <button onclick="window.location.reload()">Refresh Users</button>
+        <div id="loginSection">
+            <h1 class="text-center">Admin Login</h1>
+            <div class="login-form">
+                <div id="loginMessage" class="message" style="display: none;"></div>
+                <input type="text" id="usernameInput" placeholder="Admin Username">
+                <input type="password" id="passwordInput" placeholder="Password">
+                <button onclick="adminLogin()">Login</button>
+            </div>
         </div>
-        <div id="message" class="message" style="display: none;"></div>
-        <div id="loading">Loading users...</div>
-        
-        <h2>All Users</h2>
-        <table id="usersTable">
-            <thead>
-                <tr>
-                    <th>Username</th>
-                    <th>User ID</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                </tbody>
-        </table>
+
+        <div id="dashboardSection" style="display: none;">
+            <div class="dashboard-header">
+                <h1>Admin Dashboard</h1>
+                <div class="controls">
+                    <button onclick="window.location.href='/admin/posts'">Manage Posts</button>
+                    <button onclick="adminLogout()">Logout</button>
+                </div>
+            </div>
+            
+            <div id="message" class="message" style="display: none;"></div>
+            <div id="loading">Loading users...</div>
+            
+            <h2>All Users</h2>
+            <table id="usersTable">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>User ID</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+            </table>
+        </div>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            fetchUsers();
+            checkAdminSession();
         });
+
+        async function checkAdminSession() {
+            try {
+                const response = await fetch('/admin/session');
+                const data = await response.json();
+                if (data.username) {
+                    showDashboard();
+                    fetchUsers();
+                } else {
+                    showLogin();
+                }
+            } catch (error) {
+                showLogin();
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('dashboardSection').style.display = 'block';
+        }
+
+        function showLogin() {
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('dashboardSection').style.display = 'none';
+        }
+
+        async function adminLogin() {
+            const username = document.getElementById('usernameInput').value;
+            const password = document.getElementById('passwordInput').value;
+            const loginMessageDiv = document.getElementById('loginMessage');
+            
+            try {
+                const response = await fetch('/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    showMessage('Login successful!', 'success', loginMessageDiv);
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    showMessage(data.message || 'Invalid credentials.', 'error', loginMessageDiv);
+                }
+            } catch (error) {
+                showMessage('Login failed. Server error.', 'error', loginMessageDiv);
+            }
+        }
+
+        async function adminLogout() {
+            try {
+                await fetch('/admin/logout', { method: 'POST' });
+                window.location.reload();
+            } catch (error) {
+                console.error('Logout failed:', error);
+            }
+        }
 
         async function fetchUsers() {
             const tableBody = document.querySelector('#usersTable tbody');
             const loadingIndicator = document.getElementById('loading');
             loadingIndicator.style.display = 'block';
-            tableBody.innerHTML = ''; // Clear table before fetching
+            tableBody.innerHTML = '';
 
             try {
                 const response = await fetch('/admin/users');
@@ -168,7 +273,7 @@
                 
                 if (response.ok) {
                     showMessage(data.message, 'success');
-                    fetchUsers(); // Refresh the list of users
+                    fetchUsers();
                 } else {
                     throw new Error(data.message || 'Failed to delete user.');
                 }
@@ -178,13 +283,12 @@
             }
         }
 
-        function showMessage(message, type) {
-            const messageDiv = document.getElementById('message');
-            messageDiv.textContent = message;
-            messageDiv.className = `message ${type}`;
-            messageDiv.style.display = 'block';
+        function showMessage(message, type, targetDiv = document.getElementById('message')) {
+            targetDiv.textContent = message;
+            targetDiv.className = `message ${type}`;
+            targetDiv.style.display = 'block';
             setTimeout(() => {
-                messageDiv.style.display = 'none';
+                targetDiv.style.display = 'none';
             }, 5000);
         }
     </script>
