@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>KRBOOK Admin Panel</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f0f2f5; display: flex; flex-direction: column; min-height: 100vh; }
+    header { background: #4267b2; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    header h2 { margin: 0; }
+    .header-user-info { display: flex; align-items: center; }
+    .logout-btn { background: #f44336; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
+    main { padding: 1rem; display: flex; flex-grow: 1; }
+    .content-area { flex-grow: 1; display: flex; flex-direction: column; }
+    .container { max-width: 800px; margin: auto; }
+    .post { background: white; margin-bottom: 1rem; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24); }
+    .post img, .post video { max-width: 100%; height: auto; margin-top: 10px; border-radius: 4px; }
+    .actions { float: right; cursor: pointer; font-weight: bold; padding: 0 5px; }
+    .auth { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    textarea { width: 100%; height: 60px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px; padding: 8px; box-sizing: border-box; }
+    input[type="text"], input[type="password"] { margin: 5px 0; width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+    button { padding: 8px 12px; margin-top: 10px; background: #4267b2; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background 0.3s ease; }
+    button:hover { background: #365899; }
+    .post-actions button { background: #f44336; color: white; }
+    .post-actions button:hover { background: #d32f2f; }
+    .pagination { text-align: center; margin-top: 20px; }
+    .pagination button { background: #4267b2; color: white; border: none; padding: 10px 15px; margin: 0 5px; border-radius: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>KRBOOK Admin Panel</h2>
+    <div class="header-user-info">
+      <span id="loggedInUsername"></span>
+      <button id="logoutBtn" class="logout-btn" style="display: none;" onclick="logout()">Logout</button>
+    </div>
+  </header>
+  <main>
+    <section id="auth" class="auth">
+      <h3>Admin Login</h3>
+      <input id="username" placeholder="Admin Username" />
+      <input id="password" type="password" placeholder="Admin Password" />
+      <button onclick="login()">Login</button>
+    </section>
+
+    <div id="adminContent" class="content-area" style="display: none;">
+      <div class="container">
+        <h3>All Posts</h3>
+        <div id="posts"></div>
+        <div class="pagination">
+          <button id="prevBtn" onclick="loadPosts(-1)">Previous</button>
+          <button id="nextBtn" onclick="loadPosts(1)">Next</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+
+  <script>
+    let loggedInUser = null;
+    let currentPage = 0;
+    const postsPerPage = 10;
+
+    async function login() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      // We will create an admin-specific login endpoint on the server
+      const res = await fetch('/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const result = await res.json();
+      if (result.success) {
+        loggedInUser = result.username;
+        document.getElementById('auth').style.display = 'none';
+        document.getElementById('adminContent').style.display = 'flex';
+        document.getElementById('loggedInUsername').textContent = `Logged in as: ${loggedInUser}`;
+        document.getElementById('logoutBtn').style.display = 'block';
+        loadPosts();
+      } else {
+        alert(result.message);
+      }
+    }
+
+    async function logout() {
+      const res = await fetch('/admin/logout', { method: 'POST' });
+      const result = await res.json();
+      if (result.success) {
+        loggedInUser = null;
+        document.getElementById('auth').style.display = 'flex';
+        document.getElementById('adminContent').style.display = 'none';
+        document.getElementById('loggedInUsername').textContent = '';
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('posts').innerHTML = '';
+        currentPage = 0;
+      } else {
+        alert('Failed to log out.');
+      }
+    }
+
+    async function fetchSession() {
+      const res = await fetch('/admin/session');
+      const data = await res.json();
+      if (data.username) {
+        loggedInUser = data.username;
+        document.getElementById('auth').style.display = 'none';
+        document.getElementById('adminContent').style.display = 'flex';
+        document.getElementById('loggedInUsername').textContent = `Logged in as: ${loggedInUser}`;
+        document.getElementById('logoutBtn').style.display = 'block';
+        loadPosts();
+      } else {
+        document.getElementById('auth').style.display = 'flex';
+        document.getElementById('adminContent').style.display = 'none';
+      }
+    }
+
+    async function loadPosts(direction = 0) {
+      if (direction === -1 && currentPage > 0) {
+        currentPage--;
+      } else if (direction === 1) {
+        currentPage++;
+      } else if (direction === 0) {
+        currentPage = 0; // Reset for initial load
+      }
+
+      const skip = currentPage * postsPerPage;
+      const res = await fetch(`/admin/posts?skip=${skip}&limit=${postsPerPage}`);
+      const posts = await res.json();
+      const postsDiv = document.getElementById('posts');
+      postsDiv.innerHTML = '';
+
+      if (posts.length === 0 && currentPage > 0) {
+        currentPage--;
+        postsDiv.innerHTML = '<p>No more posts.</p>';
+        return;
+      }
+
+      if (posts.length === 0 && currentPage === 0) {
+        postsDiv.innerHTML = '<p>No posts available.</p>';
+        return;
+      }
+
+      for (const post of posts) {
+        const el = document.createElement('div');
+        el.className = 'post';
+        el.innerHTML = `
+          <div>
+            <strong>Posted by: ${post.username}</strong>
+            <span style="font-size: 0.8em; color: #666; margin-left: 10px;">(Post ID: ${post._id})</span>
+          </div>
+          <div style="margin-top: 10px;">${post.text}</div>
+          ${post.media ? (post.media.endsWith('.mp4') ? `<video controls src="${post.media}"></video>` : `<img src="${post.media}" />`) : ''}
+          <div class="post-actions" style="margin-top: 10px;">
+            <button onclick="deletePost('${post._id}')">Delete Post</button>
+            </div>
+        `;
+        postsDiv.appendChild(el);
+      }
+    }
+
+    async function deletePost(id) {
+      if (!confirm('Are you sure you want to permanently delete this post?')) return;
+      const res = await fetch(`/admin/post/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        alert('Post deleted successfully!');
+        loadPosts(0); // Reload posts from the beginning
+      } else {
+        alert('Failed to delete post. You may not have permission.');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', fetchSession);
+  </script>
+
+</body>
+</html>
